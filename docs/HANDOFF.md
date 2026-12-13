@@ -2,32 +2,54 @@
 
 ## 現状
 - Raspberry Pi 5、FS-92R、MPU6050。初期段階はエンコーダなし。
-- Phase 1（環境構築）。実機なし。主要srcモジュールは空、config/control.yamlは作成済みだが空。
+- Phase 1（環境構築・実機動作準備）。実機検証未実施。主要srcモジュールは空、config/control.yamlは作成済みだが空。
 - PCは .venv-dev、Piは .venv（--system-site-packages）。両setupはsourceで実行。
 
 ## 完了
-- Python/Git確認、PC仮想環境の作成、VS Code設定（従来の記録による）。
-- PC環境検証：source ./setup_dev.sh、VIRTUAL_ENV・pythonパス、pip check、依存モジュールimport、pytest/Ruffの起動を確認。Python 3.14、pytest 9.2.0、Ruff 0.17.7。VS Codeのインタープリタ選択は未確認。
+- Python/Git確認、PC仮想環境作成、VS Code設定（従来の記録による）。
+- PC環境検証：仮想環境、pythonパス、pip check、依存モジュールimport、pytest/Ruff起動確認。Python 3.14、pytest 9.2.0、Ruff 0.17.7。
 - requirements*.txt、setup*.shの分離、Bash構文確認（従来の記録による）。
-- .gitignore拡充、ルートAGENTS.mdへの移行、進捗・履歴管理ルール整備。
-- Markdown修正完了：README.md新規作成（環境構築・I2C有効化/検出手順）、docs/progress.md履歴追記、HANDOFFのcontrol.yaml記述訂正と作業指示更新。
+- .gitignore拡充、AGENTS.mdへの移行、進捗・履歴管理ルール整備。
+- README.md作成（環境構築・I2C有効化/検出手順）。
 
-## 次の作業（GPIO割り当てまで、順番に実施）
-1. GPIO Mock：GPIOZERO_PIN_FACTORY=mock、GPIOZERO_MOCK_PIN_CLASS=mockpwmpin を設定し、gpiozero.Servo(18) の min/mid/max/value/detach/close を対話モードで確認。実PWM・回転は未検証。終了後は環境変数をunset。
-2. I2C Mock：unittest.mockでSMBusを模擬する方法を確認。read_byte_data、write_byte_data、read_i2c_block_data、closeの引数・戻り値、正常応答とOSErrorの扱いを説明し、実通信なしで確認。ドライバ全文は実装しない。
-3. GPIO割り当て：BCM番号と物理ピン番号、電源、GND、I2Cアドレス、信号電圧を整理し、下記暫定案を製品仕様と照合して開発者に確認する。ここで停止し、結果を報告する。
+## 開発方針
+- 実機動作を優先し、GPIO Mock、I2C Mock、専用Mockドライバは保留する。
+- ハードウェア層と制御層を分離し、後からMockを追加できる構造を維持する。
+- テストは必要最小限とし、pytest/Ruffは継続利用する。
+
+## 次の作業（順番に実施）
+1. GPIO割り当て：BCM/物理ピン番号、電源、GND、通信方式、信号電圧を製品仕様と照合し、開発者の承認を得る。
+2. 設定ファイル：control.yamlにGPIO、I2C、PWM、制御周期、安全制限を定義する。単位、初期値、検証方法を整理する。
+3. Pi環境構築：READMEに従いsetup、仮想環境、lgpio、GPIO Zero、SMBus関連ライブラリ、I2C有効化・検出を確認する。
+4. MPU6050単体確認：初期化、レジスタ読み取り、加速度・角速度の変換、単位、軸方向、符号、静止時出力と傾きへの応答を確認する。
+5. FS-92R単体確認：PWM周期・パルス幅・中立点、正転・逆転・停止、指令制限、終了処理を確認する。初回は車輪を浮かせ、電源を直ちに遮断できる状態で実施する。
+6. ドライバ設計・実装：MPU6050とFS-92Rを分離し、初期化、取得、指令、停止、リソース解放の仕様を定義する。通信異常、不正入力、例外時の安全停止を設計する。
+7. 統合動作確認：センサ取得、周期処理、モータ指令、ログ、処理時間を確認する。起動時・異常時・終了時の停止を検証する。自動倒立制御は次段階とする。
 
 ## 暫定設計
-- FS-92R信号 GPIO18（物理12）、PWM周期20ms（要実機確認）。定格に合う外部電源、PiとGND共通（物理6等）。
+- FS-92R信号 GPIO18（物理12）、PWM周期20ms（製品仕様・実機で確認）。定格に合う外部電源、PiとGND共通。
 - MPU6050 SDA GPIO2（物理3）、SCL GPIO3（物理5）、3.3V（物理1）、GND（物理9）。基板の電源・プルアップ仕様を確認する。
 - I2C bus 1、address 0x68（AD0により0x69）。制御周期100Hzは評価用仮設定。
 
-## 残課題・次段階
-- 依存バージョンはPC/Piでの動作検証後に固定の要否を判断する。
-- GPIO割り当て承認後にcontrol.yaml設計、pytest/Ruff設定・テスト整備。
-- Pi上のsetup、lgpio、I2C有効化・検出、PWM実測は実機入手後。手順はREADME参照。
+## Phase 1完了条件
+- [ ] GPIO割り当て・電源構成確定
+- [ ] 設定ファイル設計完了
+- [ ] Pi実行環境構築完了
+- [ ] MPU6050データ取得確認
+- [ ] FS-92R正転・逆転・停止確認
+- [ ] ハードウェアドライバ実装完了
+- [ ] 制御周期の計測
+- [ ] 異常時・終了時の安全停止確認
+- [ ] 実機統合動作確認
+
+## 保留・未解決事項
+- GPIO Mock、I2C Mock、専用Mockドライバ。
+- 依存バージョン固定の要否、VS Codeインタープリタ選択確認。
+- PWM中立点、センサ軸方向、実測制御周期。
+- 実機未確認の項目は検証済みとして扱わない。
 
 ## 制約
-- AGENTS.mdに従う。学習目的のため原理・関数・引数を優先し、完成コード提示や無許可の書き込みをしない。
-- Phase 2に先走らない。ローカル実行結果・実機動作は未確認。
+- AGENTS.mdに従う。学習目的のため原理・関数・引数・設計方針を優先し、完成コード提示や無許可の書き込みをしない。
+- 各段階で開発者に確認を取り、Phase 2に先走らない。
+- 実機が必要な作業は実行手順を提示し、結果を受け取ってから進む。
 - 作業後は許可を得てHANDOFFを上書きし、progress.mdに履歴を追記する。
