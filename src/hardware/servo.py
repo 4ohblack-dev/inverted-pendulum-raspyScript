@@ -102,4 +102,66 @@ class ServoMotor:
 
 class Motorpair:
     def __init__(self) -> None:
-        pass
+        self.left = ServoMotor("left")
+        try:
+            self.right = ServoMotor("right")
+        except Exception as init_error:
+            try:
+                self.left.stop()
+            except Exception as stop_error:  # noqa: BLE001 -- 初期化例外を保持する
+                init_error.add_note(
+                    f"左モータの停止に失敗: {stop_error!r}"
+                )
+
+            try:
+                self.left.close()
+            except Exception as close_error:  # noqa: BLE001 -- 初期化例外を保持する
+                init_error.add_note(
+                    f"左モータの解放に失敗: {close_error!r}"
+                )
+
+            raise
+
+    def setspeed(self, left: float, right: float) -> None:
+        try:
+            self.left.setspeed(left)
+            self.right.setspeed(right)
+        except Exception as command_error:
+            try:
+                self.stop()
+            except Exception as stop_error:  # noqa: BLE001 -- 元の指令例外を保持する
+                command_error.add_note(f"両側停止中に失敗: {stop_error!r}")
+                for note in getattr(stop_error, "__notes__", ()):
+                    command_error.add_note(note)
+            raise
+
+    def stop(self) -> None:
+        first_error = None
+        for name, motor in (("left", self.left), ("right", self.right)):
+            try:
+                motor.stop()
+            except Exception as stop_error:  # noqa: BLE001 -- 他方の停止も必ず試す
+                if first_error is None:
+                    first_error = stop_error
+                first_error.add_note(f"{name}モータの停止に失敗: {stop_error!r}")
+                try:
+                    motor.servo.detach()
+                except Exception as detach_error:  # noqa: BLE001 -- 停止例外を保持する
+                    first_error.add_note(
+                        f"{name}モータのPWM出力解除に失敗: {detach_error!r}"
+                    )
+        if first_error is not None:
+            raise first_error
+
+    def close(self) -> None:
+        """片側の失敗にかかわらず、両側のリソース解放を試みる。"""
+        first_error = None
+        for name, motor in (("left", self.left), ("right", self.right)):
+            try:
+                motor.close()
+            except Exception as close_error:  # noqa: BLE001 -- 他方の解放も必ず試す
+                if first_error is None:
+                    first_error = close_error
+                first_error.add_note(f"{name}モータの解放に失敗: {close_error!r}")
+        if first_error is not None:
+            raise first_error
