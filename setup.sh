@@ -1,26 +1,32 @@
 #!/usr/bin/env bash
-set -euo pipefail
 
-# Run this script from the root of the cloned repository.
-PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-cd "$PROJECT_DIR"
+# Raspberry Pi setup. Source this file so the caller's shell activates .venv.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    echo "このスクリプトは source ./setup.sh で実行してください。" >&2
+    exit 2
+fi
 
-sudo apt update
-sudo apt install -y \
-    python3 \
-    python3-venv \
-    python3-pip \
-    python3-lgpio \
-    i2c-tools
+_setup_pi_environment() {
+    local project_dir
+    project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" || return 1
 
-# Make Raspberry Pi OS's lgpio package available inside the virtual environment.
-python3 -m venv --system-site-packages .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install gpiozero
+    sudo apt update || return 1
+    sudo apt install -y \
+        python3 \
+        python3-venv \
+        python3-pip \
+        python3-lgpio \
+        i2c-tools || return 1
 
-echo "環境構築が完了しました。"
-echo "仮想環境を有効化するには: source \"$PROJECT_DIR/.venv/bin/activate\""
-echo "gpiozeroはlgpioを使ってGPIOを制御します。"
+    python3 -m venv --system-site-packages "$project_dir/.venv" || return 1
+    "$project_dir/.venv/bin/python" -m pip install -r "$project_dir/requirements.txt" || return 1
+    source "$project_dir/.venv/bin/activate" || return 1
 
-source .venv/bin/activate
+    echo "Pi用環境を設定しました。仮想環境: $VIRTUAL_ENV"
+}
+
+if ! _setup_pi_environment; then
+    unset -f _setup_pi_environment
+    return 1
+fi
+unset -f _setup_pi_environment

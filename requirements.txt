@@ -1,0 +1,4 @@
+# Runtime dependencies
+gpiozero
+smbus2
+PyYAML
