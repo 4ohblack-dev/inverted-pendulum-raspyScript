@@ -70,8 +70,23 @@ class ServoMotor:
             value = n+u*(1-n)
         elif u<0:
             value = n+u*(1+n)
-
-        self.servo.value = value 
+        try:
+            self.servo.value = value
+        except Exception as pwm_error:
+            try:
+                self.stop()
+            except Exception as stop_error:
+                pwm_error.add_note(
+                    f"中立停止に失敗: {stop_error!r}"
+                )
+                try:
+                    self.servo.detach()
+                except Exception as detach_error:
+                    pwm_error.add_note(
+                        f"PWM出力解除に失敗: {detach_error!r}"
+                    )
+            raise
+         
     
     def stop(self):
         self.servo.value = self.neutral_value
