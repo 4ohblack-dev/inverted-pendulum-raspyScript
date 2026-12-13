@@ -15,7 +15,8 @@
 - requirements.txt、requirements-dev.txtを整備
 - PC用setup_dev.sh、Pi用setup.shをsource実行形式で用意
 - 両setupスクリプトのBash構文確認
-- .venv-devを.gitignoreに追加
+- .gitignoreに仮想環境、Pythonキャッシュ、テスト・静的解析の出力、ログ、環境変数ファイル、OS固有ファイルを追加
+- 開発方針をdocs/AGENT.mdからルートのAGENTS.mdへ移動
 
 ## Phase 1 残作業
 1. source ./setup_dev.shを実行し、開発用依存を導入・確認する。smbus2とruffは未導入。
@@ -37,7 +38,7 @@
 - サーボは外部電源、GND共通
 
 ## 作業上の制約
-- docs/AGENT.mdの開発方針に従う。
+- AGENTS.mdの開発方針に従う。
 - 学習目的のため、完成コードの生成より原理・関数・引数の説明を優先。
 - ファイルへの書き込みは事前確認必須。
 - setupスクリプトの実行による依存導入は未確認。
