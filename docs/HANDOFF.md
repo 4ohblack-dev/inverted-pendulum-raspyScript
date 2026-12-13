@@ -6,16 +6,16 @@
 - PCは .venv-dev、Piは .venv（--system-site-packages）。両setupはsourceで実行。
 
 ## 完了
-- Python/Git確認、PC仮想環境、VS Code設定（従来の記録による）。
+- Python/Git確認、PC仮想環境の作成、VS Code設定（従来の記録による）。
+- PC環境検証：source ./setup_dev.sh、VIRTUAL_ENV・pythonパス、pip check、依存モジュールimport、pytest/Ruffの起動を確認。Python 3.14、pytest 9.2.0、Ruff 0.17.7。VS Codeのインタープリタ選択は未確認。
 - requirements*.txt、setup*.shの分離、Bash構文確認（従来の記録による）。
 - .gitignore拡充、ルートAGENTS.mdへの移行、進捗・履歴管理ルール整備。
 - Markdown修正完了：README.md新規作成（環境構築・I2C有効化/検出手順）、docs/progress.md履歴追記、HANDOFFのcontrol.yaml記述訂正と作業指示更新。
 
 ## 次の作業（GPIO割り当てまで、順番に実施）
-1. PC環境検証：source ./setup_dev.sh、echo "$VIRTUAL_ENV"、which python、python -m pip check、READMEのimport/pytest/Ruff確認。smbus2・ruffは従来の記録では未導入。VS Codeは .venv-dev/bin/python に合わせる。失敗時は原因を整理し、許可なくファイル変更しない。
-2. GPIO Mock：GPIOZERO_PIN_FACTORY=mock、GPIOZERO_MOCK_PIN_CLASS=mockpwmpin を設定し、gpiozero.Servo(18) の min/mid/max/value/detach/close を対話モードで確認。実PWM・回転は未検証。終了後は環境変数をunset。
-3. I2C Mock：unittest.mockでSMBusを模擬する方法を確認。read_byte_data、write_byte_data、read_i2c_block_data、closeの引数・戻り値、正常応答とOSErrorの扱いを説明し、実通信なしで確認。ドライバ全文は実装しない。
-4. GPIO割り当て：BCM番号と物理ピン番号、電源、GND、I2Cアドレス、信号電圧を整理し、下記暫定案を製品仕様と照合して開発者に確認する。ここで停止し、結果を報告する。
+1. GPIO Mock：GPIOZERO_PIN_FACTORY=mock、GPIOZERO_MOCK_PIN_CLASS=mockpwmpin を設定し、gpiozero.Servo(18) の min/mid/max/value/detach/close を対話モードで確認。実PWM・回転は未検証。終了後は環境変数をunset。
+2. I2C Mock：unittest.mockでSMBusを模擬する方法を確認。read_byte_data、write_byte_data、read_i2c_block_data、closeの引数・戻り値、正常応答とOSErrorの扱いを説明し、実通信なしで確認。ドライバ全文は実装しない。
+3. GPIO割り当て：BCM番号と物理ピン番号、電源、GND、I2Cアドレス、信号電圧を整理し、下記暫定案を製品仕様と照合して開発者に確認する。ここで停止し、結果を報告する。
 
 ## 暫定設計
 - FS-92R信号 GPIO18（物理12）、PWM周期20ms（要実機確認）。定格に合う外部電源、PiとGND共通（物理6等）。
