@@ -1,0 +1,31 @@
+# 暫定設定。実機仕様・校正結果で確定する。
+servo:
+  frame_width_s: 0.020
+  left:
+    gpio_pin: 18
+    min_pulse_width_s: 0.001
+    neutral_pulse_width_s: 0.0015
+    max_pulse_width_s: 0.002
+    direction: 1
+  right:
+    gpio_pin: 13
+    min_pulse_width_s: 0.001
+    neutral_pulse_width_s: 0.0015
+    max_pulse_width_s: 0.002
+    direction: -1
+
+imu:
+  i2c_bus: 1
+  i2c_address: 0x68
+  accel_range_g: 2
+  gyro_range_dps: 250
+
+control:
+  frequency_hz: 100
+
+# 安全設定はドライバ・制御側で適用する必要がある。
+safety:
+  motor_enabled: false
+  max_command: 0.2
+  max_tilt_deg: 30.0  # 角度推定実装後に適用
+  sensor_timeout_s: 0.05
