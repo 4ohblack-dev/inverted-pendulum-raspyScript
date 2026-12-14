@@ -22,6 +22,8 @@ imu:
 
 control:
   frequency_hz: 100
+  tau: 0.50
+  p: 0.5
 
 # 安全設定はドライバ・制御側で適用する必要がある。
 safety:
