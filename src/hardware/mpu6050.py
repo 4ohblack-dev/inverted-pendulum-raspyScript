@@ -23,14 +23,14 @@ class ImuSample:
 
 
 class Imu:
-    WHO_AM_I = 0x75
-    PWR_MGMT_1 = 0x6B
-    PWR_MGMT_2 = 0x6C
-    CONFIG = 0x1A
-    SMPLRT_DIV = 0x19
-    GYRO_CONFIG = 0x1B
-    ACCEL_CONFIG = 0x1C
-    ACCEL_XOUT_H = 0x3B
+    WHO_AM_I = 0x75 #デバイス確認 
+    PWR_MGMT_1 = 0x6B #電源管理
+    PWR_MGMT_2 = 0x6C #
+    CONFIG = 0x1A #ローパスフィルタ
+    SMPLRT_DIV = 0x19 #サンプリングレート
+    GYRO_CONFIG = 0x1B #角速度測定範囲
+    ACCEL_CONFIG = 0x1C #加速度測定範囲
+    ACCEL_XOUT_H = 0x3B #センサデータ取得開始位置
     ACCEL_RANGES: ClassVar = {2: (0, 16384.0), 4: (1, 8192.0), 8: (2, 4096.0), 16: (3, 2048.0)}
     GYRO_RANGES: ClassVar = {250: (0, 131.0), 500: (1, 65.5), 1000: (2, 32.8), 2000: (3, 16.4)}
 

@@ -9,7 +9,7 @@ import math
 import sys
 import time
 from pathlib import Path
-
+from src.hardware.mpu6050 import Imu
 
 def parse_args(argv=None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -26,31 +26,30 @@ def parse_args(argv=None) -> argparse.Namespace:
 def main(argv=None) -> None:
     args = parse_args(argv)
     import yaml
-
     root = Path(__file__).resolve().parents[1]
-    with (root / "config/control.yaml").open(encoding="utf-8") as stream:
+    config_path = root / "config/control.yaml"
+    with config_path.open(encoding="utf-8") as stream:
         config = yaml.safe_load(stream)
-    settings = config["imu"]
+    imu_config = config["imu"]
     timeout = config["safety"]["sensor_timeout_s"]
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
         raise TypeError("sensor_timeout_s must be a number")
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("sensor_timeout_s must be positive and finite")
-    divider = settings.get("sample_rate_divider", 9)
+    divider = imu_config.get("sample_rate_divider", 9)
     if type(divider) is not int or not 0 <= divider <= 255:
         raise ValueError("sample_rate_divider must be an integer between 0 and 255")
     if args.frequency > 1000 / (1 + divider):
         raise ValueError("読み取り頻度はセンサの更新頻度以下にしてください")
 
     sys.path.insert(0, str(root))
-    from src.hardware.mpu6050 import Imu
 
     with Imu(
-        i2c_bus=settings["i2c_bus"],
-        address=settings["i2c_address"],
-        accel_range_g=settings["accel_range_g"],
-        gyro_range_dps=settings["gyro_range_dps"],
-        dlpf_cfg=settings.get("dlpf_cfg", 3),
+        i2c_bus=imu_config["i2c_bus"],
+        address=imu_config["i2c_address"],
+        accel_range_g=imu_config["accel_range_g"],
+        gyro_range_dps=imu_config["gyro_range_dps"],
+        dlpf_cfg=imu_config.get("dlpf_cfg", 3),
         sample_rate_divider=divider,
     ) as imu:
         print(
