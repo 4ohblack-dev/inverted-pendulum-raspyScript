@@ -5,7 +5,7 @@ import dataclasses
 import yaml
 from pathlib import Path
 
-class Controlfunctions:
+class Estimate:
     def __init__(self) -> None:
         self.config = self.load_config()
         self.control_config = self.config["control"]
