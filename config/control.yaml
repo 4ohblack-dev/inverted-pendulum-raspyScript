@@ -1,5 +1,6 @@
 # 暫定設定。実機仕様・校正結果で確定する。
 servo:
+  gpiochip: 0
   frame_width_s: 0.020
   left:
     gpio_pin: 18

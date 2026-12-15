@@ -1,11 +1,12 @@
-from gpiozero import Servo
-from gpiozero.pins.lgpio import LGPIOFactory
 import math
-import yaml
 from pathlib import Path
 
+import lgpio
+import yaml
+
+
 class ServoMotor:
-    def __init__(self,name) -> None:
+    def __init__(self, name, handle) -> None:
         self.config = self.load_config()
         self.servo_config = self.config["servo"]
         if not (name == "left" or name == "right"):
@@ -27,26 +28,47 @@ class ServoMotor:
         self.safety_config = self.config["safety"]
         self.motor_enabled = self.safety_config["motor_enabled"]
         if not isinstance(self.motor_enabled, bool):
-            raise ValueError("motor_enabled must be a boolean")
+            raise TypeError("motor_enabled must be a boolean")
         self.max_command = self.safety_config["max_command"]
         if not math.isfinite(self.max_command):
             raise ValueError("check max_command")
         if not (0 <= self.max_command <= 1):
             raise ValueError("check max value")
 
-        self.factory = LGPIOFactory()
+        self.handle = handle
+        self.claimed = False
+        self.min_us, self.neutral_us, self.max_us = (
+            round(pulse * 1_000_000)
+            for pulse in (self.min_pulse, self.neutral_pulse, self.max_pulse)
+        )
+        frequency = 1 / self.frame_width
+        self.frequency = round(frequency)
+        if not (40 <= self.frequency <= 500 and
+                math.isclose(frequency, self.frequency)):
+            raise ValueError("frame_width_s must yield an integer frequency (40..500 Hz)")
+        if not (500 <= self.min_us < self.neutral_us < self.max_us <= 2500):
+            raise ValueError("pulse widths must be ordered within 500..2500 us")
+        self._check(lgpio.gpio_claim_output(handle, self.pin))
+        self.claimed = True
         try:
-            self.servo = Servo(
-                pin=self.pin,
-                initial_value=self.neutral_value,
-                min_pulse_width=self.min_pulse,
-                max_pulse_width=self.max_pulse,
-                frame_width=self.frame_width,
-                pin_factory=self.factory,
-            )
-        except Exception:
-            self.factory.close()
+            self.stop()
+        except BaseException as error:
+            try:
+                self.close()
+            except BaseException as cleanup_error:  # noqa: BLE001 -- 中断時も後処理し元例外を保持する
+                error.add_note(f"初期化後の解放に失敗: {cleanup_error!r}")
             raise
+
+    @staticmethod
+    def _check(result):
+        if result < 0:
+            raise RuntimeError(f"lgpio failed: {result}")
+        return result
+
+    def _write(self, pulse):
+        if not self.claimed:
+            raise RuntimeError("servo is closed")
+        self._check(lgpio.tx_servo(self.handle, self.pin, pulse, self.frequency))
 
     @staticmethod
     def load_config() -> dict:
@@ -64,24 +86,22 @@ class ServoMotor:
             raise ValueError("check command value")
         limited_command = max(-self.max_command, min(self.max_command,command))
         u = limited_command*self.direction
-        n = self.neutral_value
-
-        if u>=0:
-            value = n+u*(1-n)
-        elif u<0:
-            value = n+u*(1+n)
+        if u >= 0:
+            pulse = self.neutral_us + u * (self.max_us - self.neutral_us)
+        else:
+            pulse = self.neutral_us + u * (self.neutral_us - self.min_us)
         try:
-            self.servo.value = value
-        except Exception as pwm_error:
+            self._write(round(pulse))
+        except BaseException as pwm_error:
             try:
                 self.stop()
-            except Exception as stop_error:
+            except BaseException as stop_error:  # noqa: BLE001 -- 中断時も後処理し元例外を保持する
                 pwm_error.add_note(
                     f"中立停止に失敗: {stop_error!r}"
                 )
                 try:
-                    self.servo.detach()
-                except Exception as detach_error:
+                    self.detach()
+                except BaseException as detach_error:  # noqa: BLE001 -- 中断時も後処理し元例外を保持する
                     pwm_error.add_note(
                         f"PWM出力解除に失敗: {detach_error!r}"
                     )
@@ -89,47 +109,57 @@ class ServoMotor:
          
     
     def stop(self):
-        self.servo.value = self.neutral_value
-        
+        self._write(self.neutral_us)
+
+    def detach(self):
+        self._write(0)
+
     def close(self):
-        try:
-            self.servo.detach()
-        finally:
+        if not self.claimed:
+            return
+        first_error = None
+        for action in (self.detach,
+                       lambda: self._check(lgpio.gpio_free(self.handle, self.pin))):
             try:
-                self.servo.close()
-            finally:
-                self.factory.close()
+                action()
+            except BaseException as error:  # noqa: BLE001 -- 中断時も後処理し元例外を保持する
+                if first_error is None:
+                    first_error = error
+                else:
+                    first_error.add_note(f"GPIO解放に失敗: {error!r}")
+        self.claimed = False
+        if first_error is not None:
+            raise first_error
+
 
 class Motorpair:
     def __init__(self) -> None:
-        self.left = ServoMotor("left")
+        self.left = self.right = None
+        self.handle = None
+        config = ServoMotor.load_config()["servo"]
+        if config["left"]["gpio_pin"] == config["right"]["gpio_pin"]:
+            raise ValueError("left and right GPIO pins must differ")
+        self.handle = ServoMotor._check(lgpio.gpiochip_open(config.get("gpiochip", 0)))
         try:
-            self.right = ServoMotor("right")
-        except Exception as init_error:
+            self.left = ServoMotor("left", self.handle)
+            self.right = ServoMotor("right", self.handle)
+        except BaseException as error:
             try:
-                self.left.stop()
-            except Exception as stop_error:  # noqa: BLE001 -- 初期化例外を保持する
-                init_error.add_note(
-                    f"左モータの停止に失敗: {stop_error!r}"
-                )
-
-            try:
-                self.left.close()
-            except Exception as close_error:  # noqa: BLE001 -- 初期化例外を保持する
-                init_error.add_note(
-                    f"左モータの解放に失敗: {close_error!r}"
-                )
-
+                self.close()
+            except BaseException as cleanup_error:  # noqa: BLE001 -- 中断時も後処理し元例外を保持する
+                error.add_note(f"初期化後の解放に失敗: {cleanup_error!r}")
+                for note in getattr(cleanup_error, "__notes__", ()):
+                    error.add_note(note)
             raise
 
     def setspeed(self, left: float, right: float) -> None:
         try:
             self.left.setspeed(left)
             self.right.setspeed(right)
-        except Exception as command_error:
+        except BaseException as command_error:
             try:
                 self.stop()
-            except Exception as stop_error:  # noqa: BLE001 -- 元の指令例外を保持する
+            except BaseException as stop_error:  # noqa: BLE001 -- 元の指令例外を保持する
                 command_error.add_note(f"両側停止中に失敗: {stop_error!r}")
                 for note in getattr(stop_error, "__notes__", ()):
                     command_error.add_note(note)
@@ -140,13 +170,13 @@ class Motorpair:
         for name, motor in (("left", self.left), ("right", self.right)):
             try:
                 motor.stop()
-            except Exception as stop_error:  # noqa: BLE001 -- 他方の停止も必ず試す
+            except BaseException as stop_error:  # noqa: BLE001 -- 他方の停止も必ず試す
                 if first_error is None:
                     first_error = stop_error
                 first_error.add_note(f"{name}モータの停止に失敗: {stop_error!r}")
                 try:
-                    motor.servo.detach()
-                except Exception as detach_error:  # noqa: BLE001 -- 停止例外を保持する
+                    motor.detach()
+                except BaseException as detach_error:  # noqa: BLE001 -- 停止例外を保持する
                     first_error.add_note(
                         f"{name}モータのPWM出力解除に失敗: {detach_error!r}"
                     )
@@ -157,11 +187,23 @@ class Motorpair:
         """片側の失敗にかかわらず、両側のリソース解放を試みる。"""
         first_error = None
         for name, motor in (("left", self.left), ("right", self.right)):
+            if motor is None:
+                continue
             try:
                 motor.close()
-            except Exception as close_error:  # noqa: BLE001 -- 他方の解放も必ず試す
+            except BaseException as close_error:  # noqa: BLE001 -- 他方の解放も必ず試す
                 if first_error is None:
                     first_error = close_error
                 first_error.add_note(f"{name}モータの解放に失敗: {close_error!r}")
+        if self.handle is not None:
+            try:
+                ServoMotor._check(lgpio.gpiochip_close(self.handle))
+            except BaseException as error:  # noqa: BLE001 -- 中断時も後処理し元例外を保持する
+                if first_error is None:
+                    first_error = error
+                else:
+                    first_error.add_note(f"gpiochip解放に失敗: {error!r}")
+            finally:
+                self.handle = None
         if first_error is not None:
             raise first_error
