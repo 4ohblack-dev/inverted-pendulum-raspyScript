@@ -45,11 +45,7 @@ class PID:
             candidate_integral = self.integral + error * dt
             candidate_integral = max(-self.max_integral,min(candidate_integral, self.max_integral),)
             candidate_output = u_pd + self.ki * candidate_integral
-            pushes_further_into_saturation = (
-                candidate_output > self.max_output and error * self.ki > 0
-            ) or (
-                candidate_output < -self.max_output and error * self.ki < 0
-            )
+            pushes_further_into_saturation = (candidate_output > self.max_output and error * self.ki > 0) or (candidate_output < -self.max_output and error * self.ki < 0)
             if not pushes_further_into_saturation:
                 self.integral = candidate_integral
 

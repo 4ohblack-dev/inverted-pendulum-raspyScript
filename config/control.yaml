@@ -23,7 +23,12 @@ imu:
 control:
   frequency_hz: 100
   tau: 0.50
-  p: 0.5
+  kp: 0.5
+  kd: 0.1
+  ki: 0.0
+  target: 0.0
+  max_output: 0.2
+  max_integral: 1.0
 
 # 安全設定はドライバ・制御側で適用する必要がある。
 safety:
