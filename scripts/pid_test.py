@@ -33,7 +33,7 @@ def create_pid(control_config):
 def main():
     root = Path(__file__).resolve().parents[1]
     config_path = root / "config/control.yaml"
-    config = load_config(root)
+    config = load_config(config_path)
     control_config = config["control"]
     imu_config = config["imu"]
     period = 1.0 / control_config["frequency_hz"]
