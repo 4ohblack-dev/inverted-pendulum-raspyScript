@@ -5,6 +5,7 @@ import math
 import time
 import yaml
 from pathlib import Path
+from src.control.calibration import ImuCalibrator
 
 def load_config(config_path:Path)-> dict:
     root = Path(__file__).resolve().parents[1]
@@ -40,9 +41,10 @@ def main():
     deadline = time.monotonic()
     previous_angle = 0.0
     previous_time = None
-    estimate = Estimate()
     pid = create_pid(control_config)
     with create_imu(imu_config) as imu:
+        calibratior = ImuCalibrator().calibrate(imu)
+        estimate = Estimate(calibratior)
         while True:
             sample = imu.read()
             current_time = sample.read_finished_s
