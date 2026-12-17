@@ -2,11 +2,35 @@ import math
 import time
 from statistics import mean
 from dataclasses import dataclass
+from pathlib import Path
+import yaml
 
 @dataclass(frozen=True)
 class ImuCalibration:
     gyro_y_bias: float
     angle_offset: float
+
+def save_calibration(
+    calibration: ImuCalibration,
+    path: Path
+):
+    data = {
+        "gyro_y_bias": float(calibration.gyro_y_bias),
+        "angle_offset": float(calibration.angle_offset)
+    }
+
+    with path.open("w", encoding="utf-8") as f:
+        yaml.safe_dump(data, f)
+
+
+def load_calibration(path: Path) -> ImuCalibration:
+    with path.open(encoding="utf-8") as f:
+        data = yaml.safe_load(f)
+
+    return ImuCalibration(
+        gyro_y_bias=float(data["gyro_y_bias"]),
+        angle_offset=float(data["angle_offset"])
+    )
 
 class ImuCalibrator:
     def __init__(

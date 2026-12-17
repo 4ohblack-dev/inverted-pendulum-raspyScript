@@ -1,28 +1,32 @@
 import lgpio
-from time import sleep
 
-CHIP = 0  # gpiodetectの結果に合わせる
-PIN = 13
+CHIP = 0
+PIN = 23
 
-handle = lgpio.gpiochip_open(CHIP)
-lgpio.gpio_claim_output(handle, PIN)
+h = lgpio.gpiochip_open(CHIP)
 
 try:
-    for pulse in [1500, 1445, 1600, 1400]:
-        print(f"pulse: {pulse} us", flush=True)
+    lgpio.gpio_claim_output(h, PIN)
 
-        result = lgpio.tx_servo(
-            handle, PIN, pulse, 50
-        )
+    lgpio.tx_servo(h, PIN, 1480, 50)
 
-        print(f"result: {result}", flush=True)
-        sleep(3)
+    while True:
+        value = input("Pulse width [us]: ")
+
+        pulse = int(value)
+
+        if not 1000 <= pulse <= 2000:
+            print("範囲外")
+            continue
+
+        result = lgpio.tx_servo(h, PIN, pulse, 50)
+
+        print(f"pulse={pulse}, result={result}")
+
+except KeyboardInterrupt:
+    pass
 
 finally:
-    try:
-        lgpio.tx_servo(handle, PIN, 0)
-    finally:
-        try:
-            lgpio.gpio_free(handle, PIN)
-        finally:
-            lgpio.gpiochip_close(handle)
+    lgpio.tx_servo(h, PIN, 0)
+    lgpio.gpio_free(h, PIN)
+    lgpio.gpiochip_close(h)

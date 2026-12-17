@@ -3,7 +3,7 @@ servo:
   gpiochip: 0
   frame_width_s: 0.020
   left:
-    gpio_pin: 18
+    gpio_pin: 23
     min_pulse_width_s: 0.001
     neutral_pulse_width_s: 0.001480
     max_pulse_width_s: 0.002
@@ -24,16 +24,16 @@ imu:
 control:
   frequency_hz: 100
   tau: 0.50
-  kp: 0.5
-  kd: 0.1
-  ki: 0.0
+  kp: 4.0
+  kd: 0.12
+  ki: 0.10
   target: 0.0
-  max_output: 0.2
+  max_output: 0.5
   max_integral: 1.0
 
 # 安全設定はドライバ・制御側で適用する必要がある。
 safety:
   motor_enabled: true
-  max_command: 0.5
+  max_command: 1.0
   max_tilt_deg: 30.0  # 角度推定実装後に適用
   sensor_timeout_s: 0.05

@@ -4,10 +4,11 @@ from src.hardware.mpu6050 import Imu
 from src.control.estimate import Estimate
 from src.hardware.servo import Motorpair
 from src.control.pid import PID
-from src.control.calibration import ImuCalibrator
+from src.control.calibration import ImuCalibrator,save_calibration,load_calibration
 from src.core.control_loop import ControlLoop
 import yaml
 from pathlib import Path
+import argparse
 
 def load_config(config_path:Path)-> dict:
     with config_path.open(encoding="utf-8") as stream:
@@ -41,27 +42,39 @@ def checked_motor(config):
     return Motorpair()
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--calibrate",action="store_true")
+    args = parser.parse_args()
+
     config_path = Path(__file__).resolve().parents[1] / "config/control.yaml"
     config = load_config(config_path)
     control_config = config["control"]
     imu_config = config["imu"]
     pid = create_pid(control_config)
-    servo = checked_motor(config)
     frequency_hz = control_config["frequency_hz"]
+    calibration_path = config_path.parent / "calibration.yaml"
     
     with create_imu(imu_config) as imu:
-        calibrator = ImuCalibrator(duration_s=3.0,frequency_hz=frequency_hz)
-        calibration = calibrator.calibrate(imu)
+        if args.calibrate or not calibration_path.exists():
+
+            print("初期校正開始：車体を直立・静止させてください")
+
+            calibrator = ImuCalibrator(duration_s=3.0,frequency_hz=frequency_hz)
+            calibration = calibrator.calibrate(imu)
+            save_calibration(calibration,calibration_path)
+            print("校正結果を保存しました")
+        else:
+            calibration = load_calibration(calibration_path)
+            print("保存済みの校正結果を使用します")
+
         estimate = Estimate(calibration)
-        controller = ControlLoop(imu,estimate,servo,pid,frequency_hz,config["safety"]["max_tilt"],config["safety"]["sensor_timeout_s"])
-        try: 
+        servo = checked_motor(config)
+        try:
+            controller = ControlLoop(imu,estimate,servo,pid,frequency_hz,config["safety"]["max_tilt_deg"],config["safety"]["sensor_timeout_s"])
             controller.run()
         except KeyboardInterrupt:
             print("\n制御終了")
         finally:
-            try:
-                servo.stop()
-            finally:
                 servo.close()
 
 

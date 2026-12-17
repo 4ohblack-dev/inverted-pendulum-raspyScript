@@ -23,3 +23,5 @@ logs/
 # OS固有ファイル
 .DS_Store
 Thumbs.db
+
+config/calibration.yaml
