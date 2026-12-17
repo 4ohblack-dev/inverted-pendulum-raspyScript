@@ -4,6 +4,7 @@ import yaml
 from pathlib import Path
 from src.control.estimate import Estimate
 import math
+from src.control.calibration import ImuCalibrator
 
 def main():
     root = Path(__file__).resolve().parents[1]
@@ -13,10 +14,9 @@ def main():
     frequency_hz = config["control"]["frequency_hz"]
     period = 1.0/frequency_hz
     imu_config = config["imu"]
-    deadline = time.monotonic()
     previous_angle = 0.0
     previous_time = None
-    est = Estimate()
+    
     imu = Imu(i2c_bus=imu_config["i2c_bus"],
             address=imu_config["i2c_address"],
             accel_range_g=imu_config["accel_range_g"],
@@ -24,8 +24,16 @@ def main():
             dlpf_cfg=imu_config.get("dlpf_cfg", 3),
             sample_rate_divider=imu_config.get("sample_rate_divider", 9)
             )
-
     try:
+        calibrator = ImuCalibrator(duration_s=3.0,frequency_hz=100.0)
+        print("車体を直立させ、静止してください。")
+        calibration = calibrator.calibrate(imu)
+        print(f"Gyro bias: {calibration.gyro_y_bias:.6f} rad/s")
+        print(f"Angle offset: {math.degrees(calibration.angle_offset):.3f} deg")
+        est = Estimate(calibration)
+    
+        deadline = time.monotonic()
+    
         while True:
             sample = imu.read()
             current_time = sample.read_finished_s
